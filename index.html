@@ -1,78 +1,11 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TradeSignal Pro</title>
-<style>
-body {
-  margin: 0;
-  padding: 20px;
-  background: #0b1220;
-  color: white;
-  font-family: Arial, sans-serif;
-}
-.card {
-  background: #17243a;
-  padding: 20px;
-  border-radius: 14px;
-  margin: 18px 0;
-}
-h1 { color: #5ee0a0; }
-select, button {
-  width: 100%;
-  padding: 14px;
-  margin-top: 12px;
-  border-radius: 8px;
-  font-size: 16px;
-}
-button {
-  background: #5ee0a0;
-  border: none;
-  font-weight: bold;
-}
-p { color: #bdc9dc; line-height: 1.5; }
-</style>
-</head>
-<body>
-<h1>TradeSignal Pro</h1>
-<p>Painel de análise de mercado</p>
-
-<div class="card">
-  <h2>Configurar análise</h2>
-  <label for="ativo">Escolha o ativo:</label>
-  <select id="ativo">
-    <option>EUR/USD</option>
-    <option>GBP/USD</option>
-    <option>USD/JPY</option>
-  </select>
-
-  <label for="periodo">Período:</label>
-  <select id="periodo">
-    <option>M15</option>
-    <option>M5</option>
-    <option>M1</option>
-  </select>
-
-  <button onclick="analisar()">Verificar estado</button>
-</div>
-
-<div class="card">
-  <h2>Resultado</h2>
-  <p id="resultado">
-    Aguardando conexão com dados de mercado.
-  </p>
-</div>
-
-<script>
-function analisar() {
-  const ativo = document.getElementById("ativo").value;
-  const periodo = document.getElementById("periodo").value;
-
-  document.getElementById("resultado").textContent =
-    ativo + " | " + periodo +
-    " — Sem dados ao vivo. Nenhum sinal confirmado.";
-}
-</script>
-</body>
-</html>
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TradeSignal Pro 2.0</title><style>*{box-sizing:border-box}body{background:#0b1220;color:#eef4ff;font:16px Arial;margin:auto;max-width:720px;padding:20px}section{background:#17243a;border-radius:14px;padding:20px;margin:16px 0}h1{color:#5ee0a0}label{display:block;margin-top:12px}select,input,button{width:100%;padding:13px;margin-top:8px;border-radius:8px;font:inherit}button{background:#5ee0a0;border:0;font-weight:bold}pre{white-space:pre-wrap}small{color:#bdc9dc}</style><h1>TradeSignal Pro 2.0</h1><p>Modo experimental | M15 | horizonte de 15 minutos</p><section><label>Mercado<select id="market"><option value="fx">Forex</option><option value="crypto">Criptomoedas</option></select></label><label>Ativo<select id="asset"></select></label><div id="fx"><label>Chave Twelve Data<input id="key" type="password" autocomplete="off"></label><small>Chave enviada apenas ao provedor de dados, não armazenada. Não use credenciais da corretora.</small></div><button id="run">Analisar</button></section><section><h2 id="signal" aria-live="polite">AGUARDANDO</h2><pre id="details">Sem dados.</pre><small>Não opera automaticamente. Dados externos podem divergir da IQ Option. Sem cobertura OTC. Indicadores não garantem acerto.</small></section><script>
+const $=id=>document.getElementById(id),pairs={fx:['EUR/USD','EUR/JPY','GBP/JPY','GBP/USD','AUD/CAD','AUD/JPY'],crypto:['BTC/USDT','ETH/USDT','BNB/USDT','SOL/USDT','XRP/USDT','ADA/USDT']};
+function reset(){ $('signal').textContent='AGUARDANDO';$('details').textContent='Sem dados.'}
+function populate(){ $('asset').replaceChildren(...pairs[$('market').value].map(v=>new Option(v,v)));$('fx').hidden=$('market').value!=='fx';reset()}
+$('market').onchange=populate;$('asset').onchange=reset;populate();
+function ema(a,n){let v=a[0],k=2/(n+1);return a.map((x,i)=>v=i?v+k*(x-v):x)}
+function rsi(a){let g=0,l=0;for(let i=1;i<=14;i++){let d=a[i]-a[i-1];g+=Math.max(d,0)/14;l+=Math.max(-d,0)/14}for(let i=15;i<a.length;i++){let d=a[i]-a[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}return l===0?(g===0?50:100):100-100/(1+g/l)}
+async function get(url){let r=await fetch(url,{signal:AbortSignal.timeout(15000),cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+$('run').onclick=async()=>{let market=$('market').value,asset=$('asset').value;for(let id of ['run','market','asset'])$(id).disabled=true;reset();$('details').textContent='Consultando...';try{let rows,source;if(market==='crypto'){source='Binance Spot';let j=await get('https://api.binance.com/api/v3/klines?symbol='+asset.replace('/','')+'&interval=15m&limit=201');rows=j.map(x=>({t:Number(x[0]),c:Number(x[4])}))}else{source='Twelve Data';let key=$('key').value.trim();if(!key)throw Error('Informe a chave Twelve Data.');let q=new URLSearchParams({symbol:asset,interval:'15min',outputsize:'200',timezone:'UTC',apikey:key});let j=await get('https://api.twelvedata.com/time_series?'+q);if(!Array.isArray(j.values))throw Error('Forex indisponível: verifique chave e plano.');rows=j.values.map(x=>({t:Date.parse(x.datetime.replace(' ','T')+'Z'),c:Number(x.close)}))}
+let now=Date.now();rows=rows.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.c)&&x.c>0&&x.t+900000<=now).sort((a,b)=>a.t-b.t);if(rows.length<60)throw Error('Histórico insuficiente.');let last=rows.at(-1);if(now-last.t-900000>1200000)throw Error('Dados desatualizados ou mercado fechado.');if(rows.slice(-60).some((x,i,a)=>i&&x.t-a[i-1].t!==900000))throw Error('Histórico com lacunas.');let a=rows.map(x=>x.c),e9=ema(a,9).at(-1),e21=ema(a,21).at(-1),e12=ema(a,12),e26=ema(a,26),m=e12.map((v,i)=>v-e26[i]),hist=m.at(-1)-ema(m,9).at(-1),r=rsi(a);$('signal').textContent=e9>e21&&hist>0&&r>=52&&r<=65?'COMPRA experimental':e9<e21&&hist<0&&r>=35&&r<=48?'VENDA experimental':'AGUARDAR';$('details').textContent=[asset+' | '+source,'Fechamento UTC: '+new Date(last.t+900000).toISOString(),'Preço: '+last.c,'RSI: '+r.toFixed(2),'EMA 9: '+e9.toPrecision(7),'EMA 21: '+e21.toPrecision(7),'MACD histograma: '+hist.toPrecision(5)].join('\n')}catch(e){$('signal').textContent='SEM SINAL';$('details').textContent='Falha: '+e.message}finally{for(let id of ['run','market','asset'])$(id).disabled=false}};
+</script></html>
